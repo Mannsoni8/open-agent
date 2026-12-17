@@ -161,6 +161,22 @@ describe('chat workspace', () => {
     expect(screen.getAllByRole('link', { name: 'Trip to Kyoto' })).toHaveLength(1);
   });
 
+  it('removes the unfinished reply when the stream reports an error', async () => {
+    stubConversation(
+      'event: conversation\ndata: {"conversationId":"chat-1","title":"Trip to Kyoto"}\n\n'
+      + 'event: token\ndata: {"text":"Partial reply"}\n\n'
+      + 'event: error\ndata: {"message":"The assistant could not reply. Please try again."}\n\n',
+    );
+    const user = userEvent.setup();
+    renderChat('/chats/chat-1');
+    await screen.findByText('Kyoto is mild this weekend.');
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Hello{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The assistant could not reply.');
+    expect(screen.queryByText('Partial reply')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  });
+
   it('copies an assistant reply and confirms it', async () => {
     const user = userEvent.setup();
     renderChat('/chats/chat-1');
